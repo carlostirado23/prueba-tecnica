@@ -1,4 +1,10 @@
-import { findByPatient, findByIdAndPatient, createDoc } from "../repositories/document.repository.js";
+import {
+    findByPatient,
+    findByIdAndPatient,
+    createDoc,
+    findAllDocs,
+    updateDocStatus,
+} from "../repositories/document.repository.js";
 import { findByCedula } from "../repositories/patient.repository.js";
 import { getSupportedTypes } from "./pdf.service.js";
 import { HttpError } from "../utils/http-error.js";
@@ -21,6 +27,22 @@ export const getDownloadableDocService = async (id, userId) => {
     const doc = await getDocService(id, userId);
     if (doc.status !== "activo") throw new HttpError(409, "El documento aún no está disponible para descarga");
     return doc;
+};
+
+export const listAllDocsService = () => findAllDocs();
+
+export const updateDocStatusService = async (id, status) => {
+    if (!UUID_RE.test(String(id))) throw new HttpError(404, "Documento no encontrado");
+    if (!DOCUMENT_STATUSES.includes(status)) {
+        throw new HttpError(400, `Estado inválido. Soportados: ${DOCUMENT_STATUSES.join(", ")}`);
+    }
+    try {
+        return await updateDocStatus(id, status);
+    } catch (e) {
+        // P2025: el registro a actualizar no existe
+        if (e.code === "P2025") throw new HttpError(404, "Documento no encontrado");
+        throw e;
+    }
 };
 
 export const createDocService = async ({ cedula, type, content, status }) => {

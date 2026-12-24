@@ -193,7 +193,9 @@ GET /documents/:id/file?token=eyJ...
 | GET | `/admin/verify` | x-admin-key | Valida la clave de administrador |
 | GET | `/admin/patients` | x-admin-key | Lista los pacientes registrados |
 | POST | `/admin/patients` | x-admin-key | Registra un paciente |
+| GET | `/admin/documents` | x-admin-key | Lista todos los documentos |
 | POST | `/admin/documents` | x-admin-key | Crea un documento clínico |
+| PATCH | `/admin/documents/:id` | x-admin-key | Cambia el estado (`activo` / `pendiente` / `inactivo`) |
 | GET | `/api-docs` | — | Documentación Swagger UI |
 
 ---

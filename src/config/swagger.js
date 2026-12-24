@@ -235,7 +235,45 @@ const options = {
                     },
                 },
             },
+            "/admin/documents/{id}": {
+                patch: {
+                    tags: ["Admin"],
+                    summary: "Cambiar el estado de un documento",
+                    security: [{ adminKey: [] }],
+                    parameters: [{ in: "path", name: "id", required: true, schema: { type: "string", format: "uuid" } }],
+                    requestBody: {
+                        required: true,
+                        content: {
+                            "application/json": {
+                                schema: {
+                                    type: "object",
+                                    properties: { status: { type: "string", enum: ["activo", "pendiente", "inactivo"] } },
+                                    required: ["status"],
+                                },
+                            },
+                        },
+                    },
+                    responses: {
+                        200: {
+                            description: "Documento actualizado",
+                            content: { "application/json": { schema: { $ref: "#/components/schemas/Document" } } },
+                        },
+                        400: { description: "Estado inválido" },
+                        403: { description: "Acceso denegado" },
+                        404: { description: "Documento no encontrado" },
+                    },
+                },
+            },
             "/admin/documents": {
+                get: {
+                    tags: ["Admin"],
+                    summary: "Listar todos los documentos",
+                    security: [{ adminKey: [] }],
+                    responses: {
+                        200: { description: "Documentos con la cédula de su paciente (más recientes primero)" },
+                        403: { description: "Acceso denegado" },
+                    },
+                },
                 post: {
                     tags: ["Admin"],
                     summary: "Crear documento clínico para un paciente",
