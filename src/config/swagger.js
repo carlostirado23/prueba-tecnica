@@ -189,6 +189,22 @@ const options = {
                 },
             },
             "/admin/patients": {
+                get: {
+                    tags: ["Admin"],
+                    summary: "Listar pacientes registrados",
+                    security: [{ adminKey: [] }],
+                    responses: {
+                        200: {
+                            description: "Lista de pacientes (más recientes primero)",
+                            content: {
+                                "application/json": {
+                                    schema: { type: "array", items: { $ref: "#/components/schemas/Patient" } },
+                                },
+                            },
+                        },
+                        403: { description: "Acceso denegado" },
+                    },
+                },
                 post: {
                     tags: ["Admin"],
                     summary: "Registrar paciente",

@@ -1,8 +1,10 @@
-import { createPatient } from "../repositories/patient.repository.js";
+import { createPatient, findAllPatients } from "../repositories/patient.repository.js";
 import { HttpError } from "../utils/http-error.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CEDULA_RE = /^\d{5,15}$/;
+
+export const listPatientsService = () => findAllPatients();
 
 export const createPatientService = async (cedula, email) => {
     const cleanCedula = String(cedula ?? "").trim();

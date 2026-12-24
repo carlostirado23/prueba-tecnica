@@ -191,6 +191,7 @@ GET /documents/:id/file?token=eyJ...
 | GET | `/documents/:id/download` | Bearer JWT | Genera URL firmada (5 min) |
 | GET | `/documents/:id/file?token=` | Token en query | Descarga el PDF |
 | GET | `/admin/verify` | x-admin-key | Valida la clave de administrador |
+| GET | `/admin/patients` | x-admin-key | Lista los pacientes registrados |
 | POST | `/admin/patients` | x-admin-key | Registra un paciente |
 | POST | `/admin/documents` | x-admin-key | Crea un documento clínico |
 | GET | `/api-docs` | — | Documentación Swagger UI |

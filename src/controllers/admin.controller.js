@@ -1,9 +1,13 @@
 import { createDocService } from "../services/document.service.js";
-import { createPatientService } from "../services/patient.service.js";
+import { createPatientService, listPatientsService } from "../services/patient.service.js";
 import { HttpError } from "../utils/http-error.js";
 
 // Permite al panel comprobar la clave antes de dejar entrar.
 export const verifyAdmin = (req, res) => res.json({ ok: true });
+
+export const listPatients = async (req, res) => {
+    res.json(await listPatientsService());
+};
 
 export const createPatient = async (req, res) => {
     const { cedula, email } = req.body ?? {};
