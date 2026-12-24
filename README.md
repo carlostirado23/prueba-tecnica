@@ -7,61 +7,55 @@ Backend desarrollado como prueba técnica. Permite a pacientes autenticarse medi
 
 ## Requisitos previos
 
-- Node.js v18+
-- PostgreSQL (base de datos creada previamente)
+- Node.js v20+
+- Una base de datos PostgreSQL (el proyecto usa [Neon](https://neon.tech))
 
 ---
 
 ## Instalación y ejecución
 
 ```bash
-# 1. Instalar dependencias
+# 1. Instalar dependencias (genera también el cliente de Prisma)
 npm install
 
 # 2. Configurar variables de entorno
-# Editar el archivo .env con tus credenciales (ver sección Variables de entorno)
+cp .env.example .env   # y completar los valores
 
-# 3. Crear tablas en la base de datos (solo la primera vez)
-# En .env, cambiar MIGRATE=true, iniciar el servidor, luego volver a MIGRATE=false
+# 3. Crear las tablas (aplica las migraciones de prisma/migrations)
+npm run db:deploy
 
 # 4. Iniciar servidor
 npm run dev
 ```
 
-Servidor disponible en: `https://prueba-tecnica-go9k.onrender.com`
+Servidor local: `http://localhost:4000` · Swagger: `http://localhost:4000/api-docs`
 
-Documentación interactiva (Swagger): `https://prueba-tecnica-go9k.onrender.com/api-docs/`
+| Script | Qué hace |
+|--------|----------|
+| `npm run dev` | Servidor con recarga (nodemon) |
+| `npm start` | Servidor en modo producción |
+| `npm run db:migrate` | Crea y aplica una migración tras cambiar `prisma/schema.prisma` |
+| `npm run db:deploy` | Aplica las migraciones pendientes (producción / primera vez) |
+| `npm run db:studio` | Explorador visual de la base de datos |
+
+Con Docker (PostgreSQL local + API): `docker compose up --build`.
 
 ---
 
 ## Variables de entorno
 
-```env
-PORT=4000
+Ver [.env.example](.env.example). **Nunca** se versionan valores reales: el archivo `.env` está en `.gitignore`.
 
-# Base de datos
-DB_HOST=dpg-d7jnqu9j2pic739k2hdg-a.oregon-postgres.render.com
-DB_USER=carlos
-DB_PASSWORD=gGEGSnb7wHLCq48Xw0l9FpypBT0uJgtn
-DB_NAME=pruebatecnica_q9zk
-DB_PORT=5432
-
-# JWT
-JWT_SECRET=3EiEqad9maf5OX5oqIhj4FJfd5SE4fIdaQBOa7I2o9IaLOZB842xGWgBvd7vu5mOUvcBDIHyzq5vM814GAeunzAhVsSn45Ou2tyR
-
-# Migraciones automáticas (true solo la primera vez)
-MIGRATE=false
-
-# Clave para endpoints administrativos
-ADMIN_KEY=admin123
-
-# Correo electrónico (dejar EMAIL_USER vacío para usar consola en desarrollo)
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
-EMAIL_USER=correo@gmail.com
-EMAIL_PASS=unbsptzqjrgoqjjr
-EMAIL_FROM=noreply@saludocupacional.com
-```
+| Variable | Descripción |
+|----------|-------------|
+| `PORT` | Puerto del servidor (4000 por defecto) |
+| `DATABASE_URL` | Conexión de la aplicación. En Neon, el host con `-pooler` |
+| `DIRECT_URL` | Conexión directa para migraciones. En Neon, el mismo host sin `-pooler` |
+| `JWT_SECRET` | Secreto para firmar los JWT |
+| `ADMIN_KEY` | Clave de los endpoints administrativos |
+| `CORS_ORIGIN` | Orígenes permitidos separados por coma (vacío = cualquiera) |
+| `PUBLIC_URL` | URL pública de la API mostrada en Swagger (opcional) |
+| `EMAIL_*` | SMTP para enviar el código. Con `EMAIL_USER` vacío el código se imprime en consola |
 
 > Para Gmail: activar verificación en 2 pasos y generar una **contraseña de aplicación** en `myaccount.google.com/security`.
 
@@ -72,17 +66,20 @@ EMAIL_FROM=noreply@saludocupacional.com
 El sistema sigue una **arquitectura en capas** con separación clara de responsabilidades:
 
 ```
-main.js                        → Bootstrap: carga rutas, swagger, inicia DB
+main.js                        → Bootstrap: middlewares, rutas, swagger, manejo global de errores
+prisma/
+  schema.prisma                → Modelo de datos (fuente de verdad)
+  migrations/                  → Migraciones SQL versionadas
 src/
   config/
-    database.js                → Instancia única de Sequelize (PostgreSQL)
+    prisma.js                  → Instancia única de PrismaClient (PostgreSQL)
     swagger.js                 → Especificación OpenAPI 3.0
-  models/                      → Definición de entidades (Sequelize)
-  repositories/                → Acceso a datos, sin lógica de negocio
+  repositories/                → Acceso a datos (Prisma), sin lógica de negocio
   services/                    → Lógica de negocio pura
   controllers/                 → Manejo de request/response HTTP
   routes/                      → Definición de endpoints y middlewares por módulo
   middlewares/                 → JWT auth, validación de clave admin
+  utils/                       → HttpError (errores con código HTTP)
 ```
 
 ### Entidades
@@ -94,7 +91,8 @@ src/
 | cedula | STRING | Número de cédula (único) |
 | email | STRING | Correo para envío de código |
 | temp_code | STRING | Código temporal hasheado (bcrypt) |
-| temp_code_expires | DATE | Expiración del código (10 min) |
+| temp_code_expires | TIMESTAMPTZ | Expiración del código (10 min) |
+| temp_code_attempts | INT | Intentos fallidos sobre el código vigente |
 | created_at | TIMESTAMP | Fecha de registro |
 
 **Documento** (`documentos`)
@@ -104,7 +102,7 @@ src/
 | patient_id | UUID | FK → Paciente |
 | type | STRING | Tipo de documento |
 | status | ENUM | activo / pendiente / inactivo |
-| metadata | JSON | Contenido clínico estructurado |
+| metadata | JSONB | Contenido clínico estructurado |
 | created_at | TIMESTAMP | Fecha de creación |
 
 ---
@@ -114,7 +112,7 @@ src/
 ### 1. Registro de paciente (Admin)
 ```
 POST /admin/patients
-Header: x-admin-key: admin123
+Header: x-admin-key: <ADMIN_KEY>
 
 {
   "cedula": "1005523753",
@@ -125,13 +123,13 @@ Header: x-admin-key: admin123
 ### 2. Creación de documento (Admin)
 ```
 POST /admin/documents
-Header: x-admin-key: admin123
+Header: x-admin-key: <ADMIN_KEY>
 
 {
   "cedula": "1005523753",
   "type": "concepto_medico",
   "content": {
-    "paciente": "Carlos Tirado",
+    "paciente": "Nombre Apellido",
     "cedula": "1005523753",
     "fecha": "2026-04-21",
     "medico": "Dr. García",
@@ -147,7 +145,7 @@ Header: x-admin-key: admin123
 POST /auth/request-password
 
 { "cedula": "1005523753" }
-→ El código llega al correo registrado
+→ Si la cédula está registrada, el código llega al correo asociado
 ```
 
 ### 4. Login
@@ -192,6 +190,7 @@ GET /documents/:id/file?token=eyJ...
 | GET | `/documents/:id` | Bearer JWT | Detalle de un documento |
 | GET | `/documents/:id/download` | Bearer JWT | Genera URL firmada (5 min) |
 | GET | `/documents/:id/file?token=` | Token en query | Descarga el PDF |
+| GET | `/admin/verify` | x-admin-key | Valida la clave de administrador |
 | POST | `/admin/patients` | x-admin-key | Registra un paciente |
 | POST | `/admin/documents` | x-admin-key | Crea un documento clínico |
 | GET | `/api-docs` | — | Documentación Swagger UI |
@@ -212,13 +211,17 @@ GET /documents/:id/file?token=eyJ...
 
 ## Seguridad implementada
 
-- **Autenticación sin contraseña fija**: código temporal de 6 dígitos, válido 10 minutos, de un solo uso.
+- **Autenticación sin contraseña fija**: código temporal de 6 dígitos generado con `crypto.randomInt`, válido 10 minutos, de un solo uso.
+- **Límite de intentos por código**: tras 5 intentos fallidos el código se invalida y debe solicitarse uno nuevo.
+- **Sin enumeración de pacientes**: solicitar código y login responden igual exista o no la cédula.
 - **Bcrypt**: el código temporal se almacena hasheado en la base de datos; nunca en texto plano.
 - **JWT**: token de sesión firmado con expiración de 1 hora.
 - **URLs firmadas para descarga**: se genera un JWT de propósito específico (`purpose: "download"`) con vigencia de 5 minutos. El paciente recibe la URL temporal y la usa para descargar sin necesidad de exponer su token de sesión.
 - **Validación de propiedad**: antes de generar la URL o el PDF, se verifica que el documento pertenezca al paciente autenticado (`WHERE id = ? AND patient_id = ?`).
 - **Rate limiting**: los endpoints de autenticación están limitados a 10 solicitudes por IP cada 15 minutos para prevenir fuerza bruta.
-- **Módulo admin aislado**: protegido por clave estática en header `x-admin-key`, completamente separado del flujo de pacientes.
+- **Solo documentos activos son descargables**: los estados `pendiente` e `inactivo` se pueden consultar pero no descargar.
+- **Módulo admin aislado**: protegido por clave estática en header `x-admin-key` (comparación en tiempo constante, con rate limit), completamente separado del flujo de pacientes.
+- **Errores controlados**: un manejador global devuelve mensajes de negocio y nunca expone detalles internos.
 
 ---
 
@@ -247,6 +250,6 @@ El campo `file_url` fue eliminado del modelo dado que su rol queda cubierto por 
 ## Prueba de endpoints con Swagger
 
 1. Iniciar el servidor: `npm run dev`
-2. Abrir `https://prueba-tecnica-go9k.onrender.com/api-docs/`
+2. Abrir `http://localhost:4000/api-docs`
 3. Usar el flujo descrito arriba directamente desde la interfaz
-4. Para endpoints protegidos con JWT: hacer login → copiar token → clic en **Authorize** → pegar `Bearer <token>`
+4. Clic en **Authorize**: pegar el JWT en `bearerAuth` (endpoints de paciente) o la clave en `adminKey` (endpoints admin)

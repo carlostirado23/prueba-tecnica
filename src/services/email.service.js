@@ -1,15 +1,17 @@
 import nodemailer from "nodemailer";
 
-const getTransporter = () =>
-    nodemailer.createTransport({
+const getTransporter = () => {
+    const port = parseInt(process.env.EMAIL_PORT || "587", 10);
+    return nodemailer.createTransport({
         host: process.env.EMAIL_HOST,
-        port: parseInt(process.env.EMAIL_PORT || "587"),
-        secure: false,
+        port,
+        secure: port === 465, // 465 = TLS implícito; 587 = STARTTLS
         auth: {
             user: process.env.EMAIL_USER,
             pass: process.env.EMAIL_PASS,
         },
     });
+};
 
 export const sendTempCode = async (email, code) => {
     if (!process.env.EMAIL_USER) {

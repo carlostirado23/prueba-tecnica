@@ -1,0 +1,50 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  // Conexión de la aplicación (en Neon: host con "-pooler").
+  url       = env("DATABASE_URL")
+  // Conexión directa, usada solo por las migraciones (en Neon: host sin "-pooler").
+  directUrl = env("DIRECT_URL")
+}
+
+enum DocumentStatus {
+  activo
+  pendiente
+  inactivo
+
+  @@map("estado_documento")
+}
+
+model Patient {
+  id                 String    @id @default(uuid()) @db.Uuid
+  cedula             String    @unique
+  email              String
+  // Código temporal hasheado con bcrypt; nunca en texto plano.
+  temp_code          String?
+  temp_code_expires  DateTime? @db.Timestamptz(6)
+  // Intentos fallidos sobre el código vigente (protección contra fuerza bruta).
+  temp_code_attempts Int       @default(0)
+  created_at         DateTime  @default(now()) @db.Timestamptz(6)
+
+  documents Document[]
+
+  @@map("pacientes")
+}
+
+model Document {
+  id         String         @id @default(uuid()) @db.Uuid
+  patient_id String         @db.Uuid
+  type       String
+  status     DocumentStatus @default(activo)
+  // Contenido clínico estructurado; el PDF se genera a partir de este JSON.
+  metadata   Json
+  created_at DateTime       @default(now()) @db.Timestamptz(6)
+
+  patient Patient @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+
+  @@index([patient_id, created_at(sort: Desc)])
+  @@map("documentos")
+}

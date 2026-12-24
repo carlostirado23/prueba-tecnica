@@ -1,15 +1,22 @@
+# Entorno local completo: PostgreSQL + API.
+# Para usar Neon u otra base remota basta con "npm run dev" y las URLs del .env.
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${DB_NAME}
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: prueba_tecnica
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d prueba_tecnica"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   api:
     build: .
@@ -18,9 +25,12 @@ services:
       - "${PORT:-4000}:4000"
     env_file: .env
     environment:
-      DB_HOST: db
+      PORT: 4000
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD:-postgres}@db:5432/prueba_tecnica
+      DIRECT_URL: postgresql://postgres:${DB_PASSWORD:-postgres}@db:5432/prueba_tecnica
     depends_on:
-      - db
+      db:
+        condition: service_healthy
 
 volumes:
   pgdata:

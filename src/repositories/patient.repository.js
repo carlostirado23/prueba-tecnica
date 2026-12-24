@@ -1,8 +1,21 @@
-import { Patient } from "../models/patient.model.js";
+import { prisma } from "../config/prisma.js";
 
-export const findByCedula = (cedula) => Patient.findOne({ where: { cedula } });
+export const findByCedula = (cedula) => prisma.patient.findUnique({ where: { cedula } });
 
-export const createPatient = (data) => Patient.create(data);
+export const createPatient = (data) =>
+    prisma.patient.create({
+        data,
+        select: { id: true, cedula: true, email: true, created_at: true },
+    });
 
 export const updateTempCode = (cedula, code, expires) =>
-    Patient.update({ temp_code: code, temp_code_expires: expires }, { where: { cedula } });
+    prisma.patient.update({
+        where: { cedula },
+        data: { temp_code: code, temp_code_expires: expires, temp_code_attempts: 0 },
+    });
+
+export const incrementTempCodeAttempts = (cedula) =>
+    prisma.patient.update({
+        where: { cedula },
+        data: { temp_code_attempts: { increment: 1 } },
+    });

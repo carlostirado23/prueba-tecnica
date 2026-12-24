@@ -8,10 +8,11 @@ const options = {
             version: "1.0.0",
             description: "Módulo de consulta y descarga de documentos clínicos",
         },
-        servers: [{ url: `https://prueba-tecnica-go9k.onrender.com` }],
+        servers: [{ url: process.env.PUBLIC_URL || "/" }],
         components: {
             securitySchemes: {
                 bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
+                adminKey: { type: "apiKey", in: "header", name: "x-admin-key" },
             },
             schemas: {
                 Patient: {
@@ -29,8 +30,8 @@ const options = {
                         id: { type: "string", format: "uuid" },
                         patient_id: { type: "string", format: "uuid" },
                         type: { type: "string", example: "concepto_medico" },
-                        file_url: { type: "string" },
-                        metadata: { type: "object" },
+                        status: { type: "string", enum: ["activo", "pendiente", "inactivo"] },
+                        metadata: { type: "object", description: "Contenido clínico estructurado" },
                         created_at: { type: "string", format: "date-time" },
                     },
                 },
@@ -59,8 +60,12 @@ const options = {
                         },
                     },
                     responses: {
-                        200: { description: "Código enviado al correo registrado" },
-                        400: { description: "Usuario no encontrado" },
+                        200: {
+                            description:
+                                "Respuesta genérica: si la cédula está registrada se envía el código al correo (no revela si existe)",
+                        },
+                        400: { description: "cedula requerida" },
+                        429: { description: "Demasiados intentos" },
                     },
                 },
             },
@@ -89,7 +94,8 @@ const options = {
                                 },
                             },
                         },
-                        401: { description: "Código incorrecto o expirado" },
+                        401: { description: "Cédula o código inválidos, código expirado o demasiados intentos" },
+                        429: { description: "Demasiados intentos" },
                     },
                 },
             },
@@ -131,29 +137,72 @@ const options = {
             "/documents/{id}/download": {
                 get: {
                     tags: ["Documents"],
-                    summary: "Descargar PDF del documento",
+                    summary: "Generar URL firmada de descarga (válida 5 minutos)",
                     security: [{ bearerAuth: [] }],
+                    parameters: [{ in: "path", name: "id", required: true, schema: { type: "string", format: "uuid" } }],
+                    responses: {
+                        200: {
+                            description: "URL temporal de descarga",
+                            content: {
+                                "application/json": {
+                                    schema: {
+                                        type: "object",
+                                        properties: {
+                                            url: { type: "string" },
+                                            expiresIn: { type: "integer", example: 300 },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                        401: { description: "No autorizado" },
+                        404: { description: "No encontrado" },
+                        409: { description: "El documento no está activo" },
+                    },
+                },
+            },
+            "/documents/{id}/file": {
+                get: {
+                    tags: ["Documents"],
+                    summary: "Descargar el PDF usando el token firmado",
                     parameters: [
                         { in: "path", name: "id", required: true, schema: { type: "string", format: "uuid" } },
+                        { in: "query", name: "token", required: true, schema: { type: "string" } },
                     ],
                     responses: {
-                        200: { description: "Archivo PDF", content: { "application/pdf": {} } },
+                        200: {
+                            description: "Archivo PDF",
+                            content: { "application/pdf": { schema: { type: "string", format: "binary" } } },
+                        },
+                        401: { description: "Token inválido o URL expirada" },
+                        403: { description: "El token no corresponde a este documento" },
                         404: { description: "No encontrado" },
                     },
+                },
+            },
+            "/admin/verify": {
+                get: {
+                    tags: ["Admin"],
+                    summary: "Validar la clave de administrador",
+                    security: [{ adminKey: [] }],
+                    responses: { 200: { description: "Clave válida" }, 403: { description: "Acceso denegado" } },
                 },
             },
             "/admin/patients": {
                 post: {
                     tags: ["Admin"],
                     summary: "Registrar paciente",
-                    parameters: [{ in: "header", name: "x-admin-key", required: true, schema: { type: "string" } }],
+                    security: [{ adminKey: [] }],
                     requestBody: {
                         required: true,
                         content: {
                             "application/json": {
                                 schema: {
                                     type: "object",
-                                    properties: { cedula: { type: "string" }, email: { type: "string" } },
+                                    properties: {
+                                        cedula: { type: "string", example: "1005523753" },
+                                        email: { type: "string", format: "email" },
+                                    },
                                     required: ["cedula", "email"],
                                 },
                             },
@@ -166,40 +215,58 @@ const options = {
                         },
                         400: { description: "Error de validación" },
                         403: { description: "Acceso denegado" },
+                        409: { description: "Ya existe un paciente con esa cédula" },
                     },
                 },
             },
             "/admin/documents": {
                 post: {
                     tags: ["Admin"],
-                    summary: "Subir documento PDF para un paciente",
-                    parameters: [{ in: "header", name: "x-admin-key", required: true, schema: { type: "string" } }],
+                    summary: "Crear documento clínico para un paciente",
+                    security: [{ adminKey: [] }],
                     requestBody: {
                         required: true,
                         content: {
-                            "multipart/form-data": {
+                            "application/json": {
                                 schema: {
                                     type: "object",
                                     properties: {
-                                        cedula: { type: "string" },
+                                        cedula: { type: "string", example: "1005523753" },
                                         type: {
                                             type: "string",
                                             enum: ["concepto_medico", "paraclinico", "examen_complementario"],
                                         },
-                                        file: { type: "string", format: "binary" },
+                                        status: {
+                                            type: "string",
+                                            enum: ["activo", "pendiente", "inactivo"],
+                                            default: "activo",
+                                        },
+                                        content: {
+                                            type: "object",
+                                            example: {
+                                                paciente: "Nombre Apellido",
+                                                cedula: "1005523753",
+                                                fecha: "2026-04-21",
+                                                medico: "Dr. García",
+                                                diagnostico: "Apto para trabajo en alturas",
+                                                concepto: "APTO",
+                                                recomendaciones: "Uso obligatorio de arnés",
+                                            },
+                                        },
                                     },
-                                    required: ["cedula", "type", "file"],
+                                    required: ["cedula", "type", "content"],
                                 },
                             },
                         },
                     },
                     responses: {
                         201: {
-                            description: "Documento subido",
+                            description: "Documento creado",
                             content: { "application/json": { schema: { $ref: "#/components/schemas/Document" } } },
                         },
                         400: { description: "Error de validación" },
                         403: { description: "Acceso denegado" },
+                        404: { description: "Paciente no encontrado" },
                     },
                 },
             },

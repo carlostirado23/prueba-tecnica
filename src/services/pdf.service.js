@@ -65,19 +65,19 @@ function renderConceptoMedico(pdf, m) {
     pdf.moveDown(0.5);
 
     section(pdf, "Diagnóstico");
-    pdf.fontSize(11).font("Helvetica").text(m.diagnostico || "—").moveDown(0.5);
+    pdf.fontSize(11).font("Helvetica").text(str(m.diagnostico)).moveDown(0.5);
 
     section(pdf, "Concepto de aptitud");
-    pdf.fontSize(11).font("Helvetica").text(m.concepto || "—").moveDown(0.5);
+    pdf.fontSize(11).font("Helvetica").text(str(m.concepto)).moveDown(0.5);
 
     if (m.recomendaciones) {
         section(pdf, "Recomendaciones");
-        pdf.fontSize(11).font("Helvetica").text(m.recomendaciones).moveDown(0.5);
+        pdf.fontSize(11).font("Helvetica").text(str(m.recomendaciones)).moveDown(0.5);
     }
 
     if (m.restricciones) {
         section(pdf, "Restricciones");
-        pdf.fontSize(11).font("Helvetica").text(m.restricciones).moveDown(0.5);
+        pdf.fontSize(11).font("Helvetica").text(str(m.restricciones)).moveDown(0.5);
     }
 }
 
@@ -90,7 +90,7 @@ function renderParaclinico(pdf, m) {
 
     section(pdf, "Resultados");
 
-    const examenes = m.examenes || [];
+    const examenes = Array.isArray(m.examenes) ? m.examenes : [];
     if (examenes.length === 0) {
         pdf.fontSize(11).font("Helvetica").text("Sin resultados registrados.").moveDown(0.5);
     } else {
@@ -104,26 +104,31 @@ function renderParaclinico(pdf, m) {
             const x = startX + colWidths.slice(0, i).reduce((a, b) => a + b, 0);
             pdf.text(h, x, y, { width: colWidths[i] });
         });
+        pdf.x = startX;
         pdf.moveDown(0.3);
 
         pdf.moveTo(50, pdf.y).lineTo(545, pdf.y).stroke().moveDown(0.3);
 
         pdf.font("Helvetica").fontSize(10);
         examenes.forEach((e) => {
+            const row = [e?.nombre, e?.resultado, e?.valorReferencia, e?.unidad].map(str);
+            // La fila mide lo que mida su celda más alta (evita que el texto largo se monte sobre la siguiente).
+            const rowHeight = Math.max(...row.map((val, i) => pdf.heightOfString(val, { width: colWidths[i] - 8 })));
+            if (pdf.y + rowHeight > pdf.page.height - pdf.page.margins.bottom) pdf.addPage();
             y = pdf.y;
-            const row = [e.nombre, e.resultado, e.valorReferencia, e.unidad];
             row.forEach((val, i) => {
                 const x = startX + colWidths.slice(0, i).reduce((a, b) => a + b, 0);
-                pdf.text(val || "—", x, y, { width: colWidths[i] });
+                pdf.text(val, x, y, { width: colWidths[i] - 8 });
             });
-            pdf.moveDown(0.4);
+            pdf.x = startX;
+            pdf.y = y + rowHeight + 5;
         });
     }
 
     if (m.observaciones) {
         pdf.moveDown(0.5);
         section(pdf, "Observaciones");
-        pdf.fontSize(11).font("Helvetica").text(m.observaciones);
+        pdf.fontSize(11).font("Helvetica").text(str(m.observaciones));
     }
 }
 
@@ -136,14 +141,14 @@ function renderExamenComplementario(pdf, m) {
     pdf.moveDown(0.5);
 
     section(pdf, "Hallazgos");
-    pdf.fontSize(11).font("Helvetica").text(m.hallazgos || "—").moveDown(0.5);
+    pdf.fontSize(11).font("Helvetica").text(str(m.hallazgos)).moveDown(0.5);
 
     section(pdf, "Conclusión");
-    pdf.fontSize(11).font("Helvetica").text(m.conclusion || "—").moveDown(0.5);
+    pdf.fontSize(11).font("Helvetica").text(str(m.conclusion)).moveDown(0.5);
 
     if (m.recomendaciones) {
         section(pdf, "Recomendaciones");
-        pdf.fontSize(11).font("Helvetica").text(m.recomendaciones);
+        pdf.fontSize(11).font("Helvetica").text(str(m.recomendaciones));
     }
 }
 
@@ -157,7 +162,7 @@ function renderFooter(pdf) {
         .font("Helvetica")
         .fillColor("#888888")
         .text(
-            "Documento generado electrónicamente por IPS Salud Ocupacional de los Andes. ",
+            "Documento generado electrónicamente por IPS Salud Ocupacional de los Andes.",
             { align: "center" }
         );
 }
@@ -172,5 +177,10 @@ function field(pdf, label, value) {
         .font("Helvetica-Bold")
         .text(`${label}: `, { continued: true })
         .font("Helvetica")
-        .text(value || "—");
+        .text(str(value));
+}
+
+// Convierte cualquier valor del JSON a texto imprimible.
+function str(value) {
+    return value === undefined || value === null || value === "" ? "—" : String(value);
 }
