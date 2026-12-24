@@ -14,7 +14,7 @@
     "keywords": [],
     "author": "CARLOS TIRADO",
     "license": "ISC",
-    "description": "API de consulta y descarga de documentos clínicos - IPS Salud Ocupacional de los Andes",
+    "description": "API de consulta y descarga de documentos clínicos - IPS Cumbre Salud Laboral",
     "dependencies": {
         "@prisma/client": "^6.19.3",
         "bcrypt": "^6.0.0",

@@ -19,9 +19,9 @@ export const sendTempCode = async (email, code) => {
         return;
     }
     await getTransporter().sendMail({
-        from: process.env.EMAIL_FROM || "noreply@saludocupacional.com",
+        from: process.env.EMAIL_FROM || "noreply@cumbresaludlaboral.co",
         to: email,
-        subject: "Código de acceso - Salud Ocupacional de los Andes",
+        subject: "Código de acceso - Cumbre Salud Laboral",
         html: `
             <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto;">
                 <h2 style="color: #1a5276;">Código de acceso</h2>

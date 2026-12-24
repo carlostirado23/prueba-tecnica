@@ -4,7 +4,7 @@ const options = {
     definition: {
         openapi: "3.0.0",
         info: {
-            title: "IPS Salud Ocupacional de los Andes – API",
+            title: "IPS Cumbre Salud Laboral – API",
             version: "1.0.0",
             description: "Módulo de consulta y descarga de documentos clínicos",
         },

@@ -27,7 +27,7 @@ function renderHeader(pdf, doc) {
     pdf
         .fontSize(18)
         .font("Helvetica-Bold")
-        .text("IPS Salud Ocupacional de los Andes", { align: "center" })
+        .text("IPS Cumbre Salud Laboral", { align: "center" })
         .moveDown(0.3)
         .fontSize(12)
         .font("Helvetica")
@@ -162,7 +162,7 @@ function renderFooter(pdf) {
         .font("Helvetica")
         .fillColor("#888888")
         .text(
-            "Documento generado electrónicamente por IPS Salud Ocupacional de los Andes.",
+            "Documento generado electrónicamente por IPS Cumbre Salud Laboral.",
             { align: "center" }
         );
 }

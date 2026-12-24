@@ -1,5 +1,5 @@
 # Módulo de Consulta y Descarga de Documentos Clínicos
-### IPS Salud Ocupacional de los Andes
+### IPS Cumbre Salud Laboral
 
 Backend desarrollado como prueba técnica. Permite a pacientes autenticarse mediante cédula y un código temporal, consultar sus documentos clínicos y descargarlos en formato PDF generado dinámicamente.
 
